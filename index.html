@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英语词汇与完形填空闯关乐园</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', 'Noto Sans SC', sans-serif;
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 50%, #fefce8 100%);
+      min-height: 100vh;
+      color: #1e293b;
+    }
+    .game-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
+    }
+    .clickable-word {
+      display: inline;
+      border-radius: 5px;
+      padding: 1px 2px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .clickable-word:hover {
+      background-color: #dbeafe;
+      color: #1d4ed8;
+    }
+    .lookup-mode-active .clickable-word {
+      text-decoration: underline dotted #60a5fa;
+      text-underline-offset: 4px;
+    }
+    .blank-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 104px;
+      min-height: 30px;
+      padding: 2px 10px;
+      margin: 2px 4px;
+      border-radius: 10px;
+      border: 2px dashed #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 600;
+      font-size: 0.95em;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      vertical-align: middle;
+    }
+    .blank-slot:hover {
+      border-color: #3b82f6;
+      background: #dbeafe;
+      transform: translateY(-1px);
+    }
+    .blank-slot.active-slot {
+      border-style: solid;
+      border-color: #f59e0b;
+      background: #fef3c7;
+      color: #b45309;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+    }
+    .blank-slot.filled {
+      border-style: solid;
+      border-color: #3b82f6;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .blank-slot.correct {
+      border-style: solid;
+      border-color: #10b981;
+      background: #d1fae5;
+      color: #065f46;
+      animation: popIn 0.3s ease;
+    }
+    .blank-slot.wrong {
+      border-style: solid;
+      border-color: #ef4444;
+      background: #fee2e2;
+      color: #991b1b;
+      animation: shake 0.35s ease;
+    }
+    .word-chip {
+      transition: all 0.16s ease;
+      user-select: none;
+    }
+    .word-chip:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px -6px rgba(59, 130, 246, 0.35);
+    }
+    .word-chip.selected {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      border-color: #2563eb;
+      box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.45);
+    }
+    .word-chip.used {
+      opacity: 0.45;
+      background: #f1f5f9;
+      color: #64748b;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.9); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    @keyframes floatUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-float {
+      animation: floatUp 0.2s ease-out;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- 顶部导航栏与玩家状态 -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xl shadow-md">
+          🎯
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-800 leading-tight">英语词汇与完形填空闯关乐园</h1>
+          <p class="text-xs text-slate-500">点击任意英文单词即可查词 · 共 10 大关卡</p>
+        </div>
+      </div>
+
+      <!-- 玩家数据面板 -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div class="flex items-center gap-1.5 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-full text-sm font-bold text-amber-700">
+          <span>⭐</span><span id="stat-stars">0/30</span>
+        </div>
+        <div class="flex items-center gap-1.5 bg-blue-50 border border-blue-200/80 px-3 py-1.5 rounded-full text-sm font-bold text-blue-700">
+          <span>💎</span><span id="stat-score">100</span><span class="hidden sm:inline font-medium text-xs text-blue-500">分</span>
+        </div>
+        <div class="flex items-center gap-1.5 bg-rose-50 border border-rose-200/80 px-3 py-1.5 rounded-full text-sm font-bold text-rose-600">
+          <span>🔥</span><span id="stat-combo">0</span><span class="hidden sm:inline font-medium text-xs text-rose-400">连胜</span>
+        </div>
+        <button id="sound-toggle" onclick="toggleSound()" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm transition" title="开关音效">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- 总体进度条 -->
+    <div class="max-w-6xl mx-auto px-4 pb-2.5">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">通关进度</span>
+        <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="overall-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+        </div>
+        <span id="overall-progress-text" class="text-xs font-bold text-emerald-600 whitespace-nowrap">0 / 10</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="max-w-6xl mx-auto px-4 mt-6">
+    <!-- 大厅视图 -->
+    <section id="lobby-view" class="space-y-8">
+      <!-- 欢迎横幅 -->
+      <div class="game-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 bg-gradient-to-r from-blue-50/90 via-white to-amber-50/90">
+        <div class="space-y-2 max-w-2xl">
+          <span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">离线词典已就绪 · 随时点词查意</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800">边玩边记，轻松征服 10 道词汇与完形关卡！</h2>
+          <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+            遇到陌生单词？直接<strong>点击句子或文章中的任意单词</strong>，或点击词库单词旁的 <strong>🔍 图标</strong>，即可弹出音标、词性与中文释义。答对累计连胜 Combo，使用“提示”会消耗 10 积分。
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3 shrink-0">
+          <button onclick="openLevel(0)" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold shadow-lg shadow-blue-200 transition transform hover:-translate-y-0.5">
+            🚀 开始第一关
+          </button>
+          <button onclick="resetAllProgress()" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-sm transition">
+            重置进度
+          </button>
+        </div>
+      </div>
+
+      <!-- 模块一 -->
+      <div class="space-y-4">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">一</span>
+          <h3 class="text-xl font-extrabold text-slate-800">选词填空（单句练习）</h3>
+          <span class="text-xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">来自 Banked cloze.docx · 5 关</span>
+        </div>
+        <div id="module1-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 模块二 -->
+      <div class="space-y-4">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">二</span>
+          <h3 class="text-xl font-extrabold text-slate-800">篇章完形填空</h3>
+          <span class="text-xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">来自 Word in use.docx · 5 关</span>
+        </div>
+        <div id="module2-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- 关卡游玩视图 -->
+    <section id="game-view" class="hidden space-y-5">
+      <!-- 关卡顶栏 -->
+      <div class="game-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="goHome()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition flex items-center gap-1">
+            ← 返回大厅
+          </button>
+          <div>
+            <div class="text-xs font-bold text-blue-600" id="level-module-badge">模块一</div>
+            <h2 class="text-lg font-extrabold text-slate-800" id="level-title">练习 1</h2>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- 查词模式切换 -->
+          <button id="lookup-mode-btn" onclick="toggleLookupMode()" class="px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 font-semibold text-sm transition flex items-center gap-1.5">
+            <span>📖</span><span id="lookup-mode-label">答题模式（点句查词）</span>
+          </button>
+          <button onclick="useHint()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-sm transition flex items-center gap-1">
+            💡 提示 (-10分)
+          </button>
+          <button onclick="resetCurrentLevel()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-sm transition">
+            🔄 重做本关
+          </button>
+        </div>
+      </div>
+
+      <!-- 词库区域（置顶方便操作） -->
+      <div class="game-card rounded-2xl p-4 sm:p-5 sticky top-[104px] z-20">
+        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+          <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+            <span>🎒 词库选项</span>
+            <span class="text-xs font-normal text-slate-500">（先点单词再点空格填入；点 🔍 可查词意）</span>
+          </h3>
+          <span id="selected-word-indicator" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">
+            未选中单词
+          </span>
+        </div>
+        <div id="word-bank" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 题目/短文区域 -->
+      <div id="question-container" class="game-card rounded-3xl p-5 sm:p-8 space-y-5 leading-loose text-base sm:text-[17px] text-slate-800"></div>
+
+      <!-- 底部提交栏 -->
+      <div class="game-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div id="level-feedback-banner" class="text-sm font-semibold text-slate-600">
+          填完所有空格后点击“提交答案”即可结算星级与积分。
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="submit-btn" onclick="submitLevel()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold shadow-md transition">
+            ✅ 提交答案
+          </button>
+          <button id="next-level-btn" onclick="goNextLevel()" class="hidden px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold shadow-md transition">
+            下一关 →
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 查词悬浮弹窗（Popover） -->
+  <div id="dict-popover" class="fixed z-50 hidden w-72 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 animate-float">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h4 id="dict-word" class="text-lg font-extrabold text-blue-700">word</h4>
+          <span id="dict-phonetic" class="text-xs font-medium text-slate-500">/wɜːrd/</span>
+        </div>
+        <div id="dict-lemma-note" class="text-[11px] text-amber-600 mt-0.5 hidden"></div>
+      </div>
+      <button onclick="closeDict()" class="text-slate-400 hover:text-slate-600 text-lg leading-none px-1">×</button>
+    </div>
+    <div class="mt-2.5 pt-2.5 border-t border-slate-100">
+      <span id="dict-pos" class="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-bold mr-1.5">n.</span>
+      <span id="dict-meaning" class="text-sm text-slate-700 font-medium">释义</span>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-slate-800/95 text-white text-sm font-semibold shadow-xl transition-all"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 离线英汉小词典（覆盖全部词库、题干常用词汇及词形还原）
+    // =========================================================================
+    const DICT = {
+      // 核心词库与答案词形
+      available: { p: "/əˈveɪləbl/", pos: "adj.", m: "可用的；可获得的；有空的" },
+      benefit: { p: "/ˈbenɪfɪt/", pos: "n./v.", m: "益处，好处；使受益" },
+      comprehensive: { p: "/ˌkɒmprɪˈhensɪv/", pos: "adj.", m: "全面的；综合的" },
+      emerge: { p: "/ɪˈmɜːdʒ/", pos: "v.", m: "出现；浮现；暴露" },
+      explore: { p: "/ɪkˈsplɔːr/", pos: "v.", m: "探索；探讨；勘查" },
+      inherit: { p: "/ɪnˈherɪt/", pos: "v.", m: "继承；遗传" },
+      pose: { p: "/pəʊz/", pos: "v./n.", m: "造成，引起（威胁等）；摆姿势" },
+      resource: { p: "/rɪˈsɔːs/", pos: "n.", m: "资源；财力" },
+      transmit: { p: "/trænsˈmɪt/", pos: "v.", m: "传递；传输；传播" },
+      yield: { p: "/jiːld/", pos: "v./n.", m: "出产，产生；屈服；产量" },
+      await: { p: "/əˈweɪt/", pos: "v.", m: "等待；期待" },
+      curb: { p: "/kɜːb/", pos: "v./n.", m: "抑制，控制；路缘" },
+      donation: { p: "/dəʊˈneɪʃn/", pos: "n.", m: "捐赠；捐款" },
+      dump: { p: "/dʌmp/", pos: "v./n.", m: "倾倒；丢弃；垃圾场" },
+      efficiency: { p: "/ɪˈfɪʃnsi/", pos: "n.", m: "效率；效能" },
+      embarrassment: { p: "/ɪmˈbærəsmənt/", pos: "n.", m: "尴尬；难堪" },
+      emotional: { p: "/ɪˈməʊʃənl/", pos: "adj.", m: "情绪的；情感的；激动的" },
+      historical: { p: "/hɪˈstɒrɪkl/", pos: "adj.", m: "历史的；有关历史的" },
+      polish: { p: "/ˈpɒlɪʃ/", pos: "v./n.", m: "润色；磨光；抛光" },
+      stuff: { p: "/stʌf/", pos: "v./n.", m: "塞满，填满；东西，材料" },
+      breed: { p: "/briːd/", pos: "v./n.", m: "繁殖；饲养；品种" },
+      commercial: { p: "/kəˈmɜːʃl/", pos: "adj.", m: "商业的；贸易的" },
+      deserve: { p: "/dɪˈzɜːv/", pos: "v.", m: "值得；应得" },
+      humble: { p: "/ˈhʌmbl/", pos: "adj.", m: "谦逊的；简陋的" },
+      miracle: { p: "/ˈmɪrəkl/", pos: "n.", m: "奇迹；惊人的事物" },
+      peer: { p: "/pɪər/", pos: "n./v.", m: "同龄人；同行；凝视" },
+      soar: { p: "/sɔːr/", pos: "v.", m: "猛增；高飞；飙升" },
+      tend: { p: "/tend/", pos: "v.", m: "倾向于；照料，护理" },
+      transform: { p: "/trænsˈfɔːm/", pos: "v.", m: "改变；改造；转变" },
+      vigor: { p: "/ˈvɪɡər/", pos: "n.", m: "活力；精力" },
+      access: { p: "/ˈækses/", pos: "n./v.", m: "接近，进入；使用权" },
+      apparent: { p: "/əˈpærənt/", pos: "adj.", m: "明显的；表面上的" },
+      compromise: { p: "/ˈkɒmprəmaɪz/", pos: "n./v.", m: "妥协；折中" },
+      contact: { p: "/ˈkɒntækt/", pos: "v./n.", m: "联系；接触" },
+      extent: { p: "/ɪkˈstent/", pos: "n.", m: "程度；范围" },
+      generate: { p: "/ˈdʒenəreɪt/", pos: "v.", m: "产生；引发；发电" },
+      responsible: { p: "/rɪˈspɒnsəbl/", pos: "adj.", m: "负责的；有责任感的" },
+      significant: { p: "/sɪɡˈnɪfɪkənt/", pos: "adj.", m: "重大的；显著的" },
+      survive: { p: "/səˈvaɪv/", pos: "v.", m: "幸存；比……活得长" },
+      dedication: { p: "/ˌdedɪˈkeɪʃn/", pos: "n.", m: "奉献；敬业精神" },
+      derive: { p: "/dɪˈraɪv/", pos: "v.", m: "源自；获得" },
+      economic: { p: "/ˌiːkəˈnɒmɪk/", pos: "adj.", m: "经济的；经济学的" },
+      hesitation: { p: "/ˌhezɪˈteɪʃn/", pos: "n.", m: "犹豫；迟疑" },
+      integrate: { p: "/ˈɪntɪɡreɪt/", pos: "v.", m: "融合；整合；合并" },
+      prompt: { p: "/prɒmpt/", pos: "v./adj.", m: "促使；推动；迅速的" },
+      reform: { p: "/rɪˈfɔːm/", pos: "n./v.", m: "改革；改良" },
+      relevant: { p: "/ˈreləvənt/", pos: "adj.", m: "相关的；切题的" },
+      revolutionary: { p: "/ˌrevəˈluːʃənəri/", pos: "adj.", m: "革命性的；创新的" },
+      withdraw: { p: "/wɪðˈdrɔː/", pos: "v.", m: "退出；撤回；取款" },
+      // 模块二词库
+      acquiring: { p: "/əˈkwaɪərɪŋ/", pos: "v.", m: "获得，习得（acquire 的现在分词）" },
+      acquire: { p: "/əˈkwaɪər/", pos: "v.", m: "获得；学到；取得" },
+      attend: { p: "/əˈtend/", pos: "v.", m: "出席；上（大学/课）" },
+      classify: { p: "/ˈklæsɪfaɪ/", pos: "v.", m: "分类；归类" },
+      especially: { p: "/ɪˈspeʃəli/", pos: "adv.", m: "尤其；特别" },
+      fascinating: { p: "/ˈfæsɪneɪtɪŋ/", pos: "adj.", m: "迷人的；极有吸引力的" },
+      fashionable: { p: "/ˈfæʃnəbl/", pos: "adj.", m: "时尚的；流行的" },
+      interest: { p: "/ˈɪntrəst/", pos: "n./v.", m: "兴趣；利益；使感兴趣" },
+      passion: { p: "/ˈpæʃn/", pos: "n.", m: "激情；热爱" },
+      prosperous: { p: "/ˈprɒspərəs/", pos: "adj.", m: "繁荣的；富足的；美好的" },
+      pursue: { p: "/pəˈsjuː/", pos: "v.", m: "追求；追赶；从事" },
+      qualifying: { p: "/ˈkwɒlɪfaɪɪŋ/", pos: "v.", m: "使合格；选定（qualify 的现在分词）" },
+      raised: { p: "/reɪzd/", pos: "v.", m: "提高；抚养；提出（raise 的过去分词）" },
+      sampled: { p: "/ˈsɑːmpld/", pos: "v.", m: "品尝；抽样；体验（sample 的过去分词）" },
+      virtually: { p: "/ˈvɜːtʃuəli/", pos: "adv.", m: "几乎；事实上" },
+      assume: { p: "/əˈsjuːm/", pos: "v.", m: "假定；承担" },
+      boast: { p: "/bəʊst/", pos: "v.", m: "自夸；拥有" },
+      bond: { p: "/bɒnd/", pos: "n./v.", m: "纽带；联系；建立关系" },
+      difference: { p: "/ˈdɪfrəns/", pos: "n.", m: "差异；不同" },
+      embarrassed: { p: "/ɪmˈbærəst/", pos: "adj.", m: "感到尴尬的；局促不安的" },
+      enormously: { p: "/ɪˈnɔːməsli/", pos: "adv.", m: "极大地；非常" },
+      impersonal: { p: "/ɪmˈpɜːsənl/", pos: "adj.", m: "冷淡的；无人情味的" },
+      overwhelmed: { p: "/ˌəʊvəˈwelmd/", pos: "adj.", m: "不堪重负的；不知所措的" },
+      reduce: { p: "/rɪˈdjuːs/", pos: "v.", m: "减少；降低" },
+      responsibility: { p: "/rɪˌspɒnsəˈbɪləti/", pos: "n.", m: "责任；职责" },
+      reverse: { p: "/rɪˈvɜːs/", pos: "v./n.", m: "扭转；颠倒；相反" },
+      ridiculous: { p: "/rɪˈdɪkjələs/", pos: "adj.", m: "荒谬的；可笑的" },
+      romantic: { p: "/rəʊˈmæntɪk/", pos: "adj.", m: "浪漫的；恋爱的" },
+      seriously: { p: "/ˈsɪəriəsli/", pos: "adv.", m: "严肃地；认真地" },
+      deficiency: { p: "/dɪˈfɪʃnsi/", pos: "n.", m: "缺乏；不足；短缺" },
+      devotion: { p: "/dɪˈvəʊʃn/", pos: "n.", m: "奉献；热爱；忠诚" },
+      eradicate: { p: "/ɪˈrædɪkeɪt/", pos: "v.", m: "根除；消灭" },
+      focus: { p: "/ˈfəʊkəs/", pos: "v./n.", m: "集中，专注；焦点" },
+      genetic: { p: "/dʒəˈnetɪk/", pos: "adj.", m: "基因的；遗传的" },
+      nurture: { p: "/ˈnɜːtʃər/", pos: "v.", m: "培养；养育；滋养" },
+      offspring: { p: "/ˈɒfsprɪŋ/", pos: "n.", m: "后代；子孙；产物" },
+      priority: { p: "/praɪˈɒrəti/", pos: "n.", m: "优先事项；优先权" },
+      skeptical: { p: "/ˈskeptɪkl/", pos: "adj.", m: "怀疑的；持怀疑态度的" },
+      trait: { p: "/treɪt/", pos: "n.", m: "特征；特性；品质" },
+      absorption: { p: "/əbˈsɔːpʃn/", pos: "n.", m: "吸收；专注" },
+      attribute: { p: "/əˈtrɪbjuːt/", pos: "v./n.", m: "归因于；属性" },
+      comparison: { p: "/kəmˈpærɪsn/", pos: "n.", m: "比较；对照" },
+      connect: { p: "/kəˈnekt/", pos: "v.", m: "连接；联系" },
+      contribute: { p: "/kənˈtrɪbjuːt/", pos: "v.", m: "导致；贡献；捐献" },
+      decline: { p: "/dɪˈklaɪn/", pos: "v./n.", m: "拒绝；下降；衰退" },
+      depression: { p: "/dɪˈpreʃn/", pos: "n.", m: "抑郁；沮丧；萧条" },
+      disastrous: { p: "/dɪˈzɑːstrəs/", pos: "adj.", m: "灾难性的；极坏的" },
+      encounter: { p: "/ɪnˈkaʊntər/", pos: "v./n.", m: "遇到；遭遇" },
+      novelty: { p: "/ˈnɒvlti/", pos: "n.", m: "新奇；新颖的事物" },
+      numerous: { p: "/ˈnjuːmərəs/", pos: "adj.", m: "众多的；许多的" },
+      post: { p: "/pəʊst/", pos: "v./n.", m: "发布；张贴；帖子" },
+      symptom: { p: "/ˈsɪmptəm/", pos: "n.", m: "症状；征兆" },
+      affectionate: { p: "/əˈfekʃənət/", pos: "adj.", m: "充满深情的；亲密的" },
+      applause: { p: "/əˈplɔːz/", pos: "n.", m: "鼓掌；喝彩" },
+      cease: { p: "/siːs/", pos: "v.", m: "停止；终止" },
+      ceremony: { p: "/ˈserəməni/", pos: "n.", m: "典礼；仪式" },
+      conscientiously: { p: "/ˌkɒnʃiˈenʃəsli/", pos: "adv.", m: "认真地；尽责地" },
+      considerably: { p: "/kənˈsɪdərəbli/", pos: "adv.", m: "相当地；非常" },
+      enable: { p: "/ɪˈneɪbl/", pos: "v.", m: "使能够；使可能" },
+      enthusiastic: { p: "/ɪnˌθjuːziˈæstɪk/", pos: "adj.", m: "热情的；热心的" },
+      honorary: { p: "/ˈɒnərəri/", pos: "adj.", m: "荣誉的；名誉的" },
+      initiative: { p: "/ɪˈnɪʃətɪv/", pos: "n.", m: "主动性；倡议；第一步" },
+      process: { p: "/ˈprəʊses/", pos: "n./v.", m: "过程；流程；加工" },
+      respond: { p: "/rɪˈspɒnd/", pos: "v.", m: "回应；答复；响应" },
+      // 题干高频词汇补充
+      planning: { p: "/ˈplænɪŋ/", pos: "v.", m: "计划；打算" },
+      spend: { p: "/spend/", pos: "v.", m: "花费；度过" },
+      money: { p: "/ˈmʌni/", pos: "n.", m: "钱；资金" },
+      something: { p: "/ˈsʌmθɪŋ/", pos: "pron.", m: "某事；某物" },
+      everyone: { p: "/ˈevriwʌn/", pos: "pron.", m: "每个人" },
+      community: { p: "/kəˈmjuːnəti/", pos: "n.", m: "社区；社会" },
+      research: { p: "/rɪˈsɜːtʃ/", pos: "n./v.", m: "研究；调查" },
+      intended: { p: "/ɪnˈtendɪd/", pos: "adj./v.", m: "打算的；旨在" },
+      relationship: { p: "/rɪˈleɪʃnʃɪp/", pos: "n.", m: "关系；联系" },
+      economy: { p: "/ɪˈkɒnəmi/", pos: "n.", m: "经济" },
+      education: { p: "/ˌedʒuˈkeɪʃn/", pos: "n.", m: "教育" },
+      scared: { p: "/skeəd/", pos: "adj.", m: "害怕的；恐惧的" },
+      furniture: { p: "/ˈfɜːnɪtʃər/", pos: "n.", m: "家具" },
+      apartment: { p: "/əˈpɑːtmənt/", pos: "n.", m: "公寓" },
+      widespread: { p: "/ˈwaɪdspred/", pos: "adj.", m: "广泛的；普遍的" },
+      concern: { p: "/kənˈsɜːn/", pos: "n./v.", m: "担忧；关心" },
+      rising: { p: "/ˈraɪzɪŋ/", pos: "adj.", m: "上升的；增加的" },
+      unemployment: { p: "/ˌʌnɪmˈplɔɪmənt/", pos: "n.", m: "失业；失业率" },
+      threat: { p: "/θret/", pos: "n.", m: "威胁；恐吓" },
+      social: { p: "/ˈsəʊʃl/", pos: "adj.", m: "社会的；社交的" },
+      stability: { p: "/stəˈbɪləti/", pos: "n.", m: "稳定；稳定性" },
+      physical: { p: "/ˈfɪzɪkl/", pos: "adj.", m: "身体的；物理的" },
+      exam: { p: "/ɪɡˈzæm/", pos: "n.", m: "考试；检查" },
+      pressure: { p: "/ˈpreʃər/", pos: "n.", m: "压力；压强" },
+      natural: { p: "/ˈnætʃrəl/", pos: "adj.", m: "自然的；天然的" },
+      population: { p: "/ˌpɒpjuˈleɪʃn/", pos: "n.", m: "人口" },
+      grandfather: { p: "/ˈɡrænfɑːðər/", pos: "n.", m: "祖父；外祖父" },
+      novel: { p: "/ˈnɒvl/", pos: "n.", m: "小说" },
+      poem: { p: "/ˈpəʊɪm/", pos: "n.", m: "诗歌" },
+      president: { p: "/ˈprezɪdənt/", pos: "n.", m: "校长；总统；总裁" },
+      speech: { p: "/spiːtʃ/", pos: "n.", m: "演讲；讲话" },
+      message: { p: "/ˈmesɪdʒ/", pos: "n.", m: "信息；消息；启示" },
+      university: { p: "/ˌjuːnɪˈvɜːsəti/", pos: "n.", m: "大学" },
+      student: { p: "/ˈstjuːdnt/", pos: "n.", m: "学生" },
+      eagerly: { p: "/ˈiːɡəli/", pos: "adv.", m: "渴望地；急切地" },
+      transportation: { p: "/ˌtrænspɔːˈteɪʃn/", pos: "n.", m: "交通；运输" },
+      metro: { p: "/ˈmetrəʊ/", pos: "n.", m: "地铁" },
+      assist: { p: "/əˈsɪst/", pos: "v.", m: "协助；帮助" },
+      volunteer: { p: "/ˌvɒlənˈtɪər/", pos: "v./n.", m: "自愿做；志愿者" },
+      escape: { p: "/ɪˈskeɪp/", pos: "v.", m: "逃脱；流出" },
+      suitcase: { p: "/ˈsuːtkeɪs/", pos: "n.", m: "手提箱" },
+      wedding: { p: "/ˈwedɪŋ/", pos: "n.", m: "婚礼" },
+      wallet: { p: "/ˈwɒlɪt/", pos: "n.", m: "钱包" },
+      recycle: { p: "/ˌriːˈsaɪkl/", pos: "v.", m: "回收利用" },
+      industrial: { p: "/ɪnˈdʌstriəl/", pos: "adj.", m: "工业的" },
+      waste: { p: "/weɪst/", pos: "n./v.", m: "废物；浪费" },
+      pollution: { p: "/pəˈluːʃn/", pos: "n.", m: "污染" },
+      soldier: { p: "/ˈsəʊldʒər/", pos: "n.", m: "士兵" },
+      effort: { p: "/ˈefət/", pos: "n.", m: "努力" },
+      rescue: { p: "/ˈreskjuː/", pos: "v./n.", m: "营救；救援" },
+      flood: { p: "/flʌd/", pos: "n.", m: "洪水" },
+      firefighter: { p: "/ˈfaɪəfaɪtər/", pos: "n.", m: "消防员" },
+      temperature: { p: "/ˈtemprətʃər/", pos: "n.", m: "温度；气温" },
+      confident: { p: "/ˈkɒnfɪdənt/", pos: "adj.", m: "自信的" },
+      surgery: { p: "/ˈsɜːdʒəri/", pos: "n.", m: "手术" },
+      renewed: { p: "/rɪˈnjuːd/", pos: "adj.", m: "重新焕发的；更新的" },
+      career: { p: "/kəˈrɪər/", pos: "n.", m: "职业；生涯" },
+      employee: { p: "/ɪmˈplɔɪiː/", pos: "n.", m: "员工" },
+      blaming: { p: "/ˈbleɪmɪŋ/", pos: "v.", m: "责怪；指责" },
+      calmly: { p: "/ˈkɑːmli/", pos: "adv.", m: "冷静地" },
+      honestly: { p: "/ˈɒnɪstli/", pos: "adv.", m: "诚实地" },
+      hesitate: { p: "/ˈhezɪteɪt/", pos: "v.", m: "犹豫" },
+      suspiciously: { p: "/səˈspɪʃəsli/", pos: "adv.", m: "可疑地" },
+      treasure: { p: "/ˈtreʒər/", pos: "n.", m: "珍宝；财富" },
+      airline: { p: "/ˈeəlaɪn/", pos: "n.", m: "航空公司" },
+      connectivity: { p: "/ˌkɒnekˈtɪvəti/", pos: "n.", m: "连接性；联网" },
+      passenger: { p: "/ˈpæsɪndʒər/", pos: "n.", m: "乘客" },
+      aboard: { p: "/əˈbɔːd/", pos: "adv./prep.", m: "在飞机/船/车上" },
+      excitement: { p: "/ɪkˈsaɪtmənt/", pos: "n.", m: "兴奋；激动" },
+      policy: { p: "/ˈpɒləsi/", pos: "n.", m: "政策" },
+      impact: { p: "/ˈɪmpækt/", pos: "n./v.", m: "影响；冲击" },
+      cancer: { p: "/ˈkænsər/", pos: "n.", m: "癌症" },
+      deepen: { p: "/ˈdiːpən/", pos: "v.", m: "深化；加深" },
+      disease: { p: "/dɪˈziːz/", pos: "n.", m: "疾病" },
+      grateful: { p: "/ˈɡreɪtfl/", pos: "adj.", m: "感激的" },
+      unselfish: { p: "/ʌnˈselfɪʃ/", pos: "adj.", m: "无私的" },
+      inspired: { p: "/ɪnˈspaɪəd/", pos: "v./adj.", m: "启发；激励" },
+      prominent: { p: "/ˈprɒmɪnənt/", pos: "adj.", m: "杰出的；著名的" },
+      permission: { p: "/pəˈmɪʃn/", pos: "n.", m: "允许；许可" },
+      department: { p: "/dɪˈpɑːtmənt/", pos: "n.", m: "院系；部门" },
+      indicator: { p: "/ˈɪndɪkeɪtər/", pos: "n.", m: "指标；指示器" },
+      material: { p: "/məˈtɪəriəl/", pos: "n.", m: "材料；资料" },
+      driverless: { p: "/ˈdraɪvələs/", pos: "adj.", m: "无人驾驶的" },
+      technological: { p: "/ˌteknəˈlɒdʒɪkl/", pos: "adj.", m: "技术的；科技的" },
+      advance: { p: "/ədˈvɑːns/", pos: "n./v.", m: "进步；前进" },
+      efficient: { p: "/ɪˈfɪʃnt/", pos: "adj.", m: "高效的" },
+      various: { p: "/ˈveəriəs/", pos: "adj.", m: "各种各样的" },
+      literature: { p: "/ˈlɪtrətʃər/", pos: "n.", m: "文学" },
+      programming: { p: "/ˈprəʊɡræmɪŋ/", pos: "n.", m: "编程" },
+      majority: { p: "/məˈdʒɒrəti/", pos: "n.", m: "大多数" },
+      admission: { p: "/ədˈmɪʃn/", pos: "n.", m: "录取；准入" },
+      delight: { p: "/dɪˈlaɪt/", pos: "n./v.", m: "高兴；欣喜" },
+      campus: { p: "/ˈkæmpəs/", pos: "n.", m: "校园" },
+      uncertain: { p: "/ʌnˈsɜːtn/", pos: "adj.", m: "不确定的" },
+      graduation: { p: "/ˌɡrædʒuˈeɪʃn/", pos: "n.", m: "毕业" },
+      teenager: { p: "/ˈtiːneɪdʒər/", pos: "n.", m: "青少年" },
+      opposite: { p: "/ˈɒpəzɪt/", pos: "adj.", m: "相反的；对面的" },
+      messy: { p: "/ˈmesi/", pos: "adj.", m: "凌乱的" },
+      insist: { p: "/ɪnˈsɪst/", pos: "v.", m: "坚持" },
+      communicate: { p: "/kəˈmjuːnɪkeɪt/", pos: "v.", m: "沟通；交流" },
+      refusal: { p: "/rɪˈfjuːzl/", pos: "n.", m: "拒绝" },
+      effective: { p: "/ɪˈfektɪv/", pos: "adj.", m: "有效的" },
+      vehicle: { p: "/ˈviːəkl/", pos: "n.", m: "车辆；交通工具" },
+      criticism: { p: "/ˈkrɪtɪsɪzm/", pos: "n.", m: "批评；指责" },
+      inspect: { p: "/ɪnˈspekt/", pos: "v.", m: "视察；检查" },
+      grain: { p: "/ɡreɪn/", pos: "n.", m: "谷物；颗粒" },
+      productive: { p: "/prəˈdʌktɪv/", pos: "adj.", m: "高产的；多产的" },
+      hybrid: { p: "/ˈhaɪbrɪd/", pos: "n./adj.", m: "杂交；杂交水稻" },
+      hybridize: { p: "/ˈhaɪbrɪdaɪz/", pos: "v.", m: "使杂交" },
+      crossbreeding: { p: "/ˈkrɒsbriːdɪŋ/", pos: "n.", m: "杂交育种" },
+      universal: { p: "/ˌjuːnɪˈvɜːsl/", pos: "adj.", m: "普遍的；通用的" },
+      breakthrough: { p: "/ˈbreɪkθruː/", pos: "n.", m: "突破" },
+      poverty: { p: "/ˈpɒvəti/", pos: "n.", m: "贫困；贫穷" },
+      ignore: { p: "/ɪɡˈnɔːr/", pos: "v.", m: "忽视；忽略" },
+      potential: { p: "/pəˈtenʃl/", pos: "adj./n.", m: "潜在的；潜力" },
+      anxiety: { p: "/æŋˈzaɪəti/", pos: "n.", m: "焦虑；担忧" },
+      impressive: { p: "/ɪmˈpresɪv/", pos: "adj.", m: "令人印象深刻的" },
+      attractive: { p: "/əˈtræktɪv/", pos: "adj.", m: "有吸引力的" },
+      undoubtedly: { p: "/ʌnˈdaʊtɪdli/", pos: "adv.", m: "毫无疑问地" },
+      desirable: { p: "/dɪˈzaɪərəbl/", pos: "adj.", m: "理想的；值得拥有的" },
+      approach: { p: "/əˈprəʊtʃ/", pos: "n./v.", m: "方法；接近" },
+      amaze: { p: "/əˈmeɪz/", pos: "v.", m: "使惊奇" },
+      appreciate: { p: "/əˈpriːʃieɪt/", pos: "v.", m: "欣赏；感激" },
+      supportive: { p: "/səˈpɔːtɪv/", pos: "adj.", m: "支持的；鼓励的" }
+    };
+
+    // 智能查词（支持基础词干还原匹配）
+    function lookupWord(raw) {
+      const clean = raw.toLowerCase().replace(/[^a-z'-]/g, '');
+      if (!clean) return null;
+      if (DICT[clean]) return { word: clean, ...DICT[clean], lemma: null };
+
+      // 尝试常见词形还原规则
+      const rules = [
+        { s: 'ies', r: 'y' },
+        { s: 'ing', r: '' },
+        { s: 'ing', r: 'e' },
+        { s: 'ed', r: '' },
+        { s: 'ed', r: 'e' },
+        { s: 'es', r: '' },
+        { s: 's', r: '' },
+        { s: 'ly', r: '' },
+        { s: 'er', r: '' },
+        { s: 'est', r: '' }
+      ];
+      for (const rule of rules) {
+        if (clean.endsWith(rule.s) && clean.length > rule.s.length + 2) {
+          const base = clean.slice(0, -rule.s.length) + rule.r;
+          if (DICT[base]) {
+            return { word: clean, ...DICT[base], lemma: base };
+          }
+          // 处理双写辅音如 stopped -> stop, stuffed -> stuff
+          if (base.length > 2 && base[base.length - 1] === base[base.length - 2]) {
+            const single = base.slice(0, -1);
+            if (DICT[single]) return { word: clean, ...DICT[single], lemma: single };
+          }
+        }
+      }
+      return { word: clean, p: "", pos: "词汇", m: "暂无内置释义（可结合上下文理解，重点词库单词均已收录）", lemma: null };
+    }
+
+    // =========================================================================
+    // 2. 全部 10 个关卡数据
+    // =========================================================================
+    const LEVELS = [
+      // 模块一：单句选词填空（来自 Banked cloze .docx）
+      {
+        id: 0, module: "模块一 · 选词填空", title: "练习 1（核心词汇 10 题）", type: "sentences",
+        bank: [
+          { key: "available", label: "available" }, { key: "benefit", label: "benefit" },
+          { key: "comprehensive", label: "comprehensive" }, { key: "emerge", label: "emerge" },
+          { key: "explore", label: "explore" }, { key: "inherit", label: "inherit" },
+          { key: "pose", label: "pose" }, { key: "resource", label: "resource" },
+          { key: "transmit", label: "transmit" }, { key: "yield", label: "yield" }
+        ],
+        items: [
+          { text: "1. They are planning to spend the money on something that will be of great ___ to everyone in the community.", answerKey: "benefit", answerForm: "benefit", explain: "be of great benefit to 对……有极大好处。" },
+          { text: "2. The research is intended to ___ the relationship between the economy and education.", answerKey: "explore", answerForm: "explore", explain: "intend to do sth. 旨在探索（explore）两者关系。" },
+          { text: "3. It was about 30 seconds before Alex ___ from the water; we were quite scared.", answerKey: "emerge", answerForm: "emerged", explain: "一般过去时，emerge from 从……浮现/钻出。" },
+          { text: "4. There is no room for more furniture in our apartment – we’ve used up all the space ___.", answerKey: "available", answerForm: "available", explain: "space available 可用的空间。" },
+          { text: "5. There was widespread concern in the U.S. that the rising unemployment might ___ a threat to social stability.", answerKey: "pose", answerForm: "pose", explain: "pose a threat to 对……构成威胁。" },
+          { text: "6. After a(n) ___ physical exam, my doctor said I was in good health except that my blood pressure was a little high.", answerKey: "comprehensive", answerForm: "comprehensive", explain: "comprehensive physical exam 全面的体检。" },
+          { text: "7. It is well-known that China is a country with rich natural ___ and a very long history.", answerKey: "resource", answerForm: "resources", explain: "natural resources 自然资源，常用复数。" },
+          { text: "8. Some people believe that the earth can ___ enough food to support at least twice its present population.", answerKey: "yield", answerForm: "yield", explain: "can 后接动词原形 yield（出产，提供）。" },
+          { text: "9. From his grandfather, Jack has ___ a love of reading novels and writing poems.", answerKey: "inherit", answerForm: "inherited", explain: "has + 过去分词 inherited，构成现在完成时。" },
+          { text: "10. The President’s speech has ___ the message that the university will do everything to help students prepare for the future.", answerKey: "transmit", answerForm: "transmitted", explain: "has transmitted 传递了（信息）。" }
+        ]
+      },
+      {
+        id: 1, module: "模块一 · 选词填空", title: "练习 2（核心词汇 10 题）", type: "sentences",
+        bank: [
+          { key: "await", label: "await" }, { key: "curb", label: "curb" },
+          { key: "donation", label: "donation" }, { key: "dump", label: "dump" },
+          { key: "efficiency", label: "efficiency" }, { key: "embarrassment", label: "embarrassment" },
+          { key: "emotional", label: "emotional" }, { key: "historical", label: "historical" },
+          { key: "polish", label: "polish" }, { key: "stuff", label: "stuff" }
+        ],
+        items: [
+          { text: "1. He loves the brightly-colored birds, and each spring he eagerly ___ their return.", answerKey: "await", answerForm: "awaits", explain: "主语为 he，一般现在时第三人称单数 awaits。" },
+          { text: "2. Thanks to the ___ of the huge metro system in the city, transportation in Shanghai has never been this easy.", answerKey: "efficiency", answerForm: "efficiency", explain: "the efficiency of ……的效率。" },
+          { text: "3. If you want to assist animals, children, or people, go and make a(n) ___ or volunteer your time somewhere.", answerKey: "donation", answerForm: "donation", explain: "make a donation 捐款/捐赠。" },
+          { text: "4. Mary was a careful speaker; every word seemed to have been ___ before it was allowed to escape through her lips.", answerKey: "polish", answerForm: "polished", explain: "to have been polished 似乎经过了润色/推敲。" },
+          { text: "5. When she heard it was snowing in the city she was going to, she ___ her suitcase with sweaters and coats.", answerKey: "stuff", answerForm: "stuffed", explain: "过去时 stuffed，stuff... with... 把……塞满。" },
+          { text: "6. During our stay in Xi’an, we visited many places of ___ interest, including the famous Terracotta Army.", answerKey: "historical", answerForm: "historical", explain: "places of historical interest 历史名胜。" },
+          { text: "7. I became ___ and cried tears of joy at my sister’s wedding ceremony.", answerKey: "emotional", answerForm: "emotional", explain: "become emotional 变得激动/百感交集。" },
+          { text: "8. His face burnt with ___ when he discovered that he had neither his wallet nor his smartphone with him to pay for the meal he had ordered.", answerKey: "embarrassment", answerForm: "embarrassment", explain: "burn with embarrassment 羞愧难当。" },
+          { text: "9. The company is looking for new ways to recycle industrial waste instead of just ___ it.", answerKey: "dump", answerForm: "dumping", explain: "instead of 后接动名词 dumping（倾倒）。" },
+          { text: "10. The new system, designed to ___ air pollution from factories, will be put to use soon.", answerKey: "curb", answerForm: "curb", explain: "to curb 控制/抑制（污染）。" }
+        ]
+      },
+      {
+        id: 2, module: "模块一 · 选词填空", title: "练习 3（核心词汇 10 题）", type: "sentences",
+        bank: [
+          { key: "breed", label: "breed" }, { key: "commercial", label: "commercial" },
+          { key: "deserve", label: "deserve" }, { key: "humble", label: "humble" },
+          { key: "miracle", label: "miracle" }, { key: "peer", label: "peer" },
+          { key: "soar", label: "soar" }, { key: "tend", label: "tend" },
+          { key: "transform", label: "transform" }, { key: "vigor", label: "vigor" }
+        ],
+        items: [
+          { text: "1. The soldiers ___ our special thanks for their efforts to rescue people in the flood.", answerKey: "deserve", answerForm: "deserve", explain: "deserve our special thanks 值得我们特别的感谢。" },
+          { text: "2. We ___ to get very cold winters and quite cool summers in this part of the country.", answerKey: "tend", answerForm: "tend", explain: "tend to do sth. 倾向于/往往会……" },
+          { text: "3. It is a ___ that the firefighters saved everyone in the building from the huge fire.", answerKey: "miracle", answerForm: "miracle", explain: "It is a miracle that... ……真是个奇迹。" },
+          { text: "4. Temperatures in this city have ___ to above 38℃ in recent weeks.", answerKey: "soar", answerForm: "soared", explain: "have soared 飙升至……（现在完成时）。" },
+          { text: "5. He used to worry about making mistakes in front of his ___, but he has learned to be very confident.", answerKey: "peer", answerForm: "peers", explain: "peers 同龄人/同行，用复数。" },
+          { text: "6. People are beginning to realize that to ___ nature at will is the biggest mistake that man has ever made.", answerKey: "transform", answerForm: "transform", explain: "to transform nature 改造自然。" },
+          { text: "7. To our delight, after the surgery, he went back to his work with renewed ___.", answerKey: "vigor", answerForm: "vigor", explain: "with renewed vigor 带着重新焕发的活力。" },
+          { text: "8. At this time of year, the birds return to this small island to ___.", answerKey: "breed", answerForm: "breed", explain: "return to breed 返回去繁殖。" },
+          { text: "9. She has achieved great success in her career, but she is very ___ about it.", answerKey: "humble", answerForm: "humble", explain: "be humble about 对……非常谦虚。" },
+          { text: "10. Due to all the employees’ effort, the ___ future of the company looks very bright.", answerKey: "commercial", answerForm: "commercial", explain: "commercial future 商业前景。" }
+        ]
+      },
+      {
+        id: 3, module: "模块一 · 选词填空", title: "练习 4（核心词汇 9 题）", type: "sentences",
+        bank: [
+          { key: "access", label: "access" }, { key: "apparent", label: "apparent" },
+          { key: "compromise", label: "compromise" }, { key: "contact", label: "contact" },
+          { key: "extent", label: "extent" }, { key: "generate", label: "generate" },
+          { key: "responsible", label: "responsible" }, { key: "significant", label: "significant" },
+          { key: "survive", label: "survive" }
+        ],
+        items: [
+          { text: "1. You are ___ for your own life. You can’t keep blaming someone else for your mistakes or failures.", answerKey: "responsible", answerForm: "responsible", explain: "be responsible for 对……负责。" },
+          { text: "2. The best way to deal with problems at home is to talk things out calmly and honestly to try to reach a(n) ___.", answerKey: "compromise", answerForm: "compromise", explain: "reach a compromise 达成妥协。" },
+          { text: "3. The researchers are carrying out a full study to understand to what ___ the weather has been affected by human activities.", answerKey: "extent", answerForm: "extent", explain: "to what extent 在多大程度上。" },
+          { text: "4. People should not hesitate to ___ the police if they notice anyone acting suspiciously.", answerKey: "contact", answerForm: "contact", explain: "contact the police 联系警察。" },
+          { text: "5. Denise enjoyed being surrounded by family. It was ___ to everyone that family was her greatest treasure.", answerKey: "apparent", answerForm: "apparent", explain: "It was apparent to everyone that... 对每个人来说很明显……" },
+          { text: "6. Many Chinese airlines are providing air-ground Internet connectivity service, which means that passengers aboard can have ___ to the Internet during the flight.", answerKey: "access", answerForm: "access", explain: "have access to 能够使用/接入。" },
+          { text: "7. Since ___ the car accident, Daniel has become a more careful and responsible driver.", answerKey: "survive", answerForm: "surviving", explain: "Since 作介词后接动名词 surviving（幸存）。" },
+          { text: "8. As a very popular director, her latest movie has ___ a lot of excitement among her fans.", answerKey: "generate", answerForm: "generated", explain: "has generated 引发了/产生了。" },
+          { text: "9. Although it is not clear at the moment, this new policy may have a(n) ___ impact on all of us.", answerKey: "significant", answerForm: "significant", explain: "have a significant impact on 对……有重大影响。" }
+        ]
+      },
+      {
+        id: 4, module: "模块一 · 选词填空", title: "练习 5（核心词汇 10 题）", type: "sentences",
+        bank: [
+          { key: "dedication", label: "dedication" }, { key: "derive", label: "derive" },
+          { key: "economic", label: "economic" }, { key: "hesitation", label: "hesitation" },
+          { key: "integrate", label: "integrate" }, { key: "prompt", label: "prompt" },
+          { key: "reform", label: "reform" }, { key: "relevant", label: "relevant" },
+          { key: "revolutionary", label: "revolutionary" }, { key: "withdraw", label: "withdraw" }
+        ],
+        items: [
+          { text: "1. It is his own experience in fighting cancer that has ___ him to help others who are in the same situation.", answerKey: "prompt", answerForm: "prompted", explain: "prompt sb. to do sth. 促使某人做某事。" },
+          { text: "2. In the new Five-Year Plan, China will continue to deepen ___ and opening up.", answerKey: "reform", answerForm: "reform", explain: "reform and opening up 改革开放。" },
+          { text: "3. A vast number of nurses and doctors threw themselves into the battle against the disease without ___.", answerKey: "hesitation", answerForm: "hesitation", explain: "without hesitation 毫不犹豫地。" },
+          { text: "4. We are all grateful to you. Without your unselfish ___ we could not have achieved this today.", answerKey: "dedication", answerForm: "dedication", explain: "unselfish dedication 无私奉献。" },
+          { text: "5. Many new business ideas are either inspired by everyday life events or ___ from our own work experience.", answerKey: "derive", answerForm: "derived", explain: "be derived from 源自于……" },
+          { text: "6. Zhu Xi was a prominent thinker of the Song Dynasty, who ___ Buddhist and Daoist ideas into Confucianism.", answerKey: "integrate", answerForm: "integrated", explain: "过去时 integrated，integrate... into... 把……融入……" },
+          { text: "7. Students are not allowed to ___ from courses they have signed up for without permission from their department.", answerKey: "withdraw", answerForm: "withdraw", explain: "withdraw from courses 退课。" },
+          { text: "8. The gross domestic product (GDP) is an indicator which tracks the ___ health of a country.", answerKey: "economic", answerForm: "economic", explain: "economic health 经济健康状况。" },
+          { text: "9. You must double check to make sure that you’ve collected all the ___ materials.", answerKey: "relevant", answerForm: "relevant", explain: "relevant materials 相关材料。" },
+          { text: "10. Driverless cars are presented as a(n) ___ technological advance that can make transport more efficient.", answerKey: "revolutionary", answerForm: "revolutionary", explain: "revolutionary technological advance 革命性的技术进步。" }
+        ]
+      },
+
+      // 模块二：篇章完形填空（来自 Word in use.docx）
+      {
+        id: 5, module: "模块二 · 篇章完形", title: "Banked cloze 1（上大学的理由）", type: "passage",
+        bank: [
+          { key: "A", label: "A acquiring" }, { key: "B", label: "B attend" }, { key: "C", label: "C available" },
+          { key: "D", label: "D classify" }, { key: "E", label: "E especially" }, { key: "F", label: "F fascinating" },
+          { key: "G", label: "G fashionable" }, { key: "H", label: "H interest" }, { key: "I", label: "I passion" },
+          { key: "J", label: "J prosperous" }, { key: "K", label: "K pursue" }, { key: "L", label: "L qualifying" },
+          { key: "M", label: "M raised" }, { key: "N", label: "N sampled" }, { key: "O", label: "O virtually" }
+        ],
+        paragraphs: [
+          "People go to college for various reasons. A closer look at their reasons for studying at university will enable us to 1) ___ roughly into three groups: those who have a(n) 2) ___ for learning, those who see it as a necessary step in their future career, and those who 3) ___ university without a clear purpose yet.",
+          "Firstly, there are many students who learn simply because they want to 4) ___ their goal of learning. Some read a wealth of novels because they are very interested in literature. Others sit in front of the computer screen, working on a new program, 5) ___ day and night, because they find computer programming 6) ___ and they dream of becoming a computer expert one day.",
+          "Secondly, there are students who work hard for a better and more 7) ___ future. It seems that the majority of students fall into this group. After admission to the university, they read widely and take delight in 8) ___ knowledge from all of the resources which are 9) ___ to them, hoping that this will help them succeed in the future job market.",
+          "Thirdly, there are still some students who learn without a clear goal yet. They take courses, finish homework, enjoy life on campus, but they haven’t 10) ___ courses yet. They are still uncertain what they will do after graduation."
+        ],
+        answers: ["D", "I", "B", "K", "O", "F", "J", "A", "C", "N"]
+      },
+      {
+        id: 6, module: "模块二 · 篇章完形", title: "Banked cloze 2（父母与青少年沟通）", type: "passage",
+        bank: [
+          { key: "A", label: "A assume" }, { key: "B", label: "B boast" }, { key: "C", label: "C bond" },
+          { key: "D", label: "D differences" }, { key: "E", label: "E embarrassed" }, { key: "F", label: "F emotional" },
+          { key: "G", label: "G enormously" }, { key: "H", label: "H impersonal" }, { key: "I", label: "I overwhelmed" },
+          { key: "J", label: "J reduce" }, { key: "K", label: "K responsibilities" }, { key: "L", label: "L reverse" },
+          { key: "M", label: "M ridiculous" }, { key: "N", label: "N romantic" }, { key: "O", label: "O seriously" }
+        ],
+        paragraphs: [
+          "Parents and teenagers have different or even opposite things to worry about. For example, while a mother thinks her teenagers should feel 1) ___ about their messy and dirty room, the teenagers are more worried about their next exams and may think it is 2) ___ for their mother to insist on keeping a clean room. It is therefore important for you to appreciate the 3) ___ and learn to communicate with your teenagers properly. Otherwise, your teenagers may stop talking to you and shut you out of their personal lives. Their refusal to talk with you may even create 4) ___ stress in your life.",
+          "Learning effective ways to communicate can 5) ___ the situation of a difficult relationship, 6) ___ the stress in your life, and lead to a friendly relationship with your teenagers. First, you should learn to discuss serious problems in daily conversations. Important topics, such as driving a vehicle and building a(n) 7) ___ relationship, could be dealt with through daily conversations.",
+          "Second, learn to be an active listener. Many parents are so 8) ___ with their work that they hardly spend quality time with their beloved children. Spend your time listening carefully to what your children say, and make sure your children feel that they are being taken 9) ___. This will increase chances of good communication and 10) ___ between you and your children.",
+          "Finally, be positive and supportive. Your children will benefit more from your support rather than criticism."
+        ],
+        answers: ["E", "M", "D", "F", "L", "J", "N", "I", "O", "C"]
+      },
+      {
+        id: 7, module: "模块二 · 篇章完形", title: "Banked cloze 3（袁隆平与杂交水稻）", type: "passage",
+        bank: [
+          { key: "A", label: "A commercial" }, { key: "B", label: "B deficiency" }, { key: "C", label: "C devotion" },
+          { key: "D", label: "D eradicate" }, { key: "E", label: "E focused" }, { key: "F", label: "F genetic" },
+          { key: "G", label: "G miracle" }, { key: "H", label: "H nurture" }, { key: "I", label: "I offspring" },
+          { key: "J", label: "J priority" }, { key: "K", label: "K skeptical" }, { key: "L", label: "L soared" },
+          { key: "M", label: "M tended" }, { key: "N", label: "N traits" }, { key: "O", label: "O yields" }
+        ],
+        paragraphs: [
+          "On a hot summer day in 1961 when he was inspecting a test field in Hunan, Yuan Longping came across a single rice plant bearing 230 grains. He carefully collected all the grains and planted them the following spring, hoping to find a way to increase rice 1) ___. The resulting new plants showed a variety of useful 2) ___, but to his disappointment, none was as productive as the parent plant.",
+          "At that time, some people were 3) ___ about hybridizing rice. However, Yuan Longping, with his knowledge of 4) ___ engineering, was confident about hybrid rice. He believed that crossbreeding was universal and that it would always lead to stronger 5) ___.",
+          "Then Yuan Longping 6) ___ on developing hybrid rice. The first breakthrough came in 1970, when his team found a male-sterile wild rice plant in Hainan. Having carefully 7) ___ the plant, Yuan Longping successfully developed a good quality hybrid-rice strain in 1973.",
+          "Thanks to his efforts, about eight million hectares of hybrid rice have since been grown in more than 60 countries. Yuan Longping’s 8) ___ to developing hybrid rice has helped 9) ___ poverty and solve the problem of food 10) ___ in both China and the world."
+        ],
+        answers: ["O", "N", "K", "F", "I", "E", "M", "C", "D", "B"]
+      },
+      {
+        id: 8, module: "模块二 · 篇章完形", title: "Banked cloze 4（社交媒体与心理健康）", type: "passage",
+        bank: [
+          { key: "A", label: "A absorption" }, { key: "B", label: "B attribute" }, { key: "C", label: "C comparison" },
+          { key: "D", label: "D connect" }, { key: "E", label: "E contributing" }, { key: "F", label: "F declining" },
+          { key: "G", label: "G depression" }, { key: "H", label: "H disastrous" }, { key: "I", label: "I encounter" },
+          { key: "J", label: "J novelty" }, { key: "K", label: "K numerous" }, { key: "L", label: "L peers" },
+          { key: "M", label: "M post" }, { key: "N", label: "N resources" }, { key: "O", label: "O symptoms" }
+        ],
+        paragraphs: [
+          "What do you think of social media? A(n) 1) ___ to enjoy? Or a potential cause of mental problems?",
+          "Indeed, while many college students try to make full use of social media, they may ignore its risks, especially in terms of mental health. So far, 2) ___ studies have reported a link between social media and students’ mental problems. The common 3) ___ include anxiety, sleeping problems, emotional difficulties, and worst of all, 4) ___.",
+          "One of the reasons social media can lead to mental problems is 5) ___. Like many other people, college students tend to 6) ___ on social media their exciting stories, impressive experiences, and attractive images. Comparing themselves with their 7) ___, some students may feel unhappy, for they consider themselves boring and unattractive. The more they compare themselves with others, the more pressure they may feel, 8) ___ to mental problems.",
+          "However, as every coin has two sides, social media has positives as well as negatives. Social media apps allow students to 9) ___ with each other more easily, gain more useful information, and develop social networks. Undoubtedly, social media has the potential to help students, especially those who 10) ___ difficulties, for it is the place where they can get desirable support."
+        ],
+        answers: ["J", "K", "O", "G", "C", "M", "L", "E", "D", "I"]
+      },
+      {
+        id: 9, module: "模块二 · 篇章完形", title: "Banked cloze 5（如何结交朋友）", type: "passage",
+        bank: [
+          { key: "A", label: "A affectionate" }, { key: "B", label: "B applause" }, { key: "C", label: "C ceased" },
+          { key: "D", label: "D ceremony" }, { key: "E", label: "E conscientiously" }, { key: "F", label: "F considerably" },
+          { key: "G", label: "G decline" }, { key: "H", label: "H derived" }, { key: "I", label: "I enables" },
+          { key: "J", label: "J enthusiastic" }, { key: "K", label: "K honorary" }, { key: "L", label: "L initiative" },
+          { key: "M", label: "M process" }, { key: "N", label: "N responds" }, { key: "O", label: "O withdraw" }
+        ],
+        paragraphs: [
+          "When I was little, I was very shy. I wanted to make friends, but did not know how to begin a friendship. My mother told me to reach out to others who were also shy and talk to them. It worked and I made some truly 1) ___ friendships in my childhood. Since then, this approach has never 2) ___ to amaze me.",
+          "So, if you want to make friends with others, be willing to take the 3) ___. Make the first move and invite them to join you for some activities, such as hiking or cycling. When you show your love and care to others, you receive love and care in return.",
+          "People like talking about themselves, so show interest and listen 4) ___ to them. People also enjoy being around someone who appreciates and is 5) ___ about their success. So, show appreciation and be supportive. Make sure you give them a pat on the back or a round of 6) ___ if they have achieved something. Such body language 7) ___ you to send an “I care” message.",
+          "Yet, you must realize that sometimes when you reach out, people may 8) ___ your offer of friendship. That’s OK. Don’t give up. Just repeat the 9) ___ all over again. It’s truly worth it when someone 10) ___ and a great friendship is formed! So, just have an open mind and try to make more friends!"
+        ],
+        answers: ["A", "C", "L", "E", "J", "B", "I", "G", "M", "N"]
+      }
+    ];
+
+    // =========================================================================
+    // 3. 游戏状态与本地存储
+    // =========================================================================
+    let state = {
+      score: 100,
+      combo: 0,
+      stars: {},       // { levelId: 1..3 }
+      soundOn: true,
+      currentLevel: null,
+      selectedWordKey: null,
+      activeBlankIdx: null,
+      userAnswers: {}, // { blankIdx: key }
+      submitted: false,
+      lookupOnly: false
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('cloze_paradise_v1') || 'null');
+      if (saved) {
+        state.score = saved.score ?? 100;
+        state.combo = saved.combo ?? 0;
+        state.stars = saved.stars || {};
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem('cloze_paradise_v1', JSON.stringify({
+          score: state.score, combo: state.combo, stars: state.stars
+        }));
+      } catch (e) {}
+    }
+
+    // 音效（Tone.js，无外部音频URL）
+    let synth = null;
+    function playTone(type) {
+      if (!state.soundOn || typeof Tone === 'undefined') return;
+      try {
+        if (!synth) synth = new Tone.Synth().toDestination();
+        if (Tone.context.state !== 'running') Tone.start();
+        if (type === 'click') synth.triggerAttackRelease('C5', '0.05s');
+        if (type === 'fill') synth.triggerAttackRelease('E5', '0.08s');
+        if (type === 'win') {
+          const now = Tone.now();
+          synth.triggerAttackRelease('C5', '0.12s', now);
+          synth.triggerAttackRelease('E5', '0.12s', now + 0.12);
+          synth.triggerAttackRelease('G5', '0.25s', now + 0.24);
+        }
+        if (type === 'wrong') synth.triggerAttackRelease('A3', '0.18s');
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      document.getElementById('sound-toggle').textContent = state.soundOn ? '🔊' : '🔇';
+      showToast(state.soundOn ? '音效已开启' : '音效已静音');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    // 更新顶部数据栏
+    function updateHeaderStats() {
+      const totalStars = Object.values(state.stars).reduce((a, b) => a + b, 0);
+      const completed = Object.keys(state.stars).filter(k => state.stars[k] > 0).length;
+      document.getElementById('stat-stars').textContent = `${totalStars}/30`;
+      document.getElementById('stat-score').textContent = state.score;
+      document.getElementById('stat-combo').textContent = state.combo;
+      document.getElementById('overall-progress-bar').style.width = `${(completed / LEVELS.length) * 100}%`;
+      document.getElementById('overall-progress-text').textContent = `${completed} / ${LEVELS.length}`;
+    }
+
+    // =========================================================================
+    // 4. 大厅渲染
+    // =========================================================================
+    function renderLobby() {
+      updateHeaderStats();
+      const m1 = document.getElementById('module1-grid');
+      const m2 = document.getElementById('module2-grid');
+      m1.innerHTML = ''; m2.innerHTML = '';
+
+      LEVELS.forEach(lvl => {
+        const star = state.stars[lvl.id] || 0;
+        const starsHtml = [1,2,3].map(i => `<span class="${i <= star ? 'text-amber-400' : 'text-slate-200'}">★</span>`).join('');
+        const qCount = lvl.type === 'sentences' ? lvl.items.length : lvl.answers.length;
+        const card = document.createElement('div');
+        card.className = "game-card rounded-2xl p-5 cursor-pointer hover:border-blue-300 hover:-translate-y-1 transition-all flex flex-col justify-between gap-3";
+        card.onclick = () => openLevel(lvl.id);
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${lvl.type === 'sentences' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700'}">${lvl.type === 'sentences' ? '单句选词' : '篇章完形'}</span>
+              <h4 class="text-base font-extrabold text-slate-800 mt-1.5">${lvl.title}</h4>
+            </div>
+            <div class="text-lg tracking-wider">${starsHtml}</div>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
+            <span>共 ${qCount} 个填空</span>
+            <span class="font-bold ${star > 0 ? 'text-emerald-600' : 'text-blue-600'}">${star > 0 ? '已完成 · 再玩' : '开始闯关 →'}</span>
+          </div>
+        `;
+        (lvl.type === 'sentences' ? m1 : m2).appendChild(card);
+      });
+    }
+
+    function goHome() {
+      closeDict();
+      document.getElementById('game-view').classList.add('hidden');
+      document.getElementById('lobby-view').classList.remove('hidden');
+      renderLobby();
+    }
+
+    function resetAllProgress() {
+      state.score = 100;
+      state.combo = 0;
+      state.stars = {};
+      saveState();
+      renderLobby();
+      showToast('已重置全部闯关进度');
+    }
+
+    // =========================================================================
+    // 5. 关卡加载与渲染（含任意单词点击查词）
+    // =========================================================================
+    function openLevel(levelId) {
+      closeDict();
+      state.currentLevel = LEVELS[levelId];
+      state.selectedWordKey = null;
+      state.activeBlankIdx = null;
+      state.userAnswers = {};
+      state.submitted = false;
+      state.lookupOnly = false;
+
+      document.getElementById('lobby-view').classList.add('hidden');
+      document.getElementById('game-view').classList.remove('hidden');
+      document.getElementById('level-module-badge').textContent = state.currentLevel.module;
+      document.getElementById('level-title').textContent = state.currentLevel.title;
+      document.getElementById('submit-btn').classList.remove('hidden');
+      document.getElementById('next-level-btn').classList.add('hidden');
+      document.getElementById('level-feedback-banner').textContent = "填完所有空格后点击“提交答案”即可结算星级与积分。";
+      updateLookupModeUI();
+      renderWordBank();
+      renderQuestions();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetCurrentLevel() {
+      if (state.currentLevel) openLevel(state.currentLevel.id);
+    }
+
+    function goNextLevel() {
+      if (!state.currentLevel) return;
+      const next = (state.currentLevel.id + 1) % LEVELS.length;
+      openLevel(next);
+    }
+
+    function toggleLookupMode() {
+      state.lookupOnly = !state.lookupOnly;
+      updateLookupModeUI();
+      showToast(state.lookupOnly ? '已切换：自由查词模式（点任意词查意）' : '已切换：答题模式（点句查词，点词库作答）');
+    }
+
+    function updateLookupModeUI() {
+      const btn = document.getElementById('lookup-mode-btn');
+      const label = document.getElementById('lookup-mode-label');
+      const qc = document.getElementById('question-container');
+      if (state.lookupOnly) {
+        btn.className = "px-3.5 py-2 rounded-xl border border-indigo-400 bg-indigo-600 text-white font-semibold text-sm transition flex items-center gap-1.5 shadow-sm";
+        label.textContent = "自由查词模式（点击任意词）";
+        qc.classList.add('lookup-mode-active');
+      } else {
+        btn.className = "px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 font-semibold text-sm transition flex items-center gap-1.5";
+        label.textContent = "答题模式（点句查词）";
+        qc.classList.remove('lookup-mode-active');
+      }
+    }
+
+    function renderWordBank() {
+      const bankEl = document.getElementById('word-bank');
+      bankEl.innerHTML = '';
+      const usedKeys = new Set(Object.values(state.userAnswers));
+
+      state.currentLevel.bank.forEach(item => {
+        const isSelected = state.selectedWordKey === item.key;
+        const isUsed = usedKeys.has(item.key);
+        const wrap = document.createElement('div');
+        wrap.className = `word-chip inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border text-sm font-semibold cursor-pointer ${
+          isSelected ? 'selected' : isUsed ? 'used border-slate-200' : 'bg-white border-slate-200 text-slate-700'
+        }`;
+
+        const wordBtn = document.createElement('span');
+        wordBtn.textContent = item.label;
+        wordBtn.onclick = (e) => {
+          if (state.lookupOnly) {
+            const pure = item.label.replace(/^[A-O]\s+/, '');
+            showDict(pure, e);
+            return;
+          }
+          if (state.submitted) return;
+          playTone('click');
+          if (state.activeBlankIdx !== null) {
+            state.userAnswers[state.activeBlankIdx] = item.key;
+            state.activeBlankIdx = null;
+            state.selectedWordKey = null;
+            playTone('fill');
+            renderWordBank();
+            renderQuestions();
+          } else {
+            state.selectedWordKey = isSelected ? null : item.key;
+            updateSelectedIndicator();
+            renderWordBank();
+          }
+        };
+
+        const searchBtn = document.createElement('button');
+        searchBtn.className = `text-xs opacity-70 hover:opacity-100 pl-1 ${isSelected ? 'text-white' : 'text-blue-500'}`;
+        searchBtn.textContent = '🔍';
+        searchBtn.title = '查看释义';
+        searchBtn.onclick = (e) => {
+          e.stopPropagation();
+          const pure = item.label.replace(/^[A-O]\s+/, '');
+          showDict(pure, e);
+        };
+
+        wrap.appendChild(wordBtn);
+        wrap.appendChild(searchBtn);
+        bankEl.appendChild(wrap);
+      });
+      updateSelectedIndicator();
+    }
+
+    function updateSelectedIndicator() {
+      const ind = document.getElementById('selected-word-indicator');
+      if (state.selectedWordKey) {
+        const found = state.currentLevel.bank.find(b => b.key === state.selectedWordKey);
+        ind.textContent = `已选：${found ? found.label : state.selectedWordKey}（请点空格）`;
+        ind.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700";
+      } else {
+        ind.textContent = "未选中单词";
+        ind.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500";
+      }
+    }
+
+    // 把英文文本切分成可点击查词的 span
+    function textToClickableHtml(str) {
+      return str.split(/(\s+)/).map(token => {
+        if (/^\s+$/.test(token)) return token;
+        const m = token.match(/^([^A-Za-z']*)([A-Za-z][A-Za-z'-]*)([^A-Za-z']*)$/);
+        if (!m) return token;
+        return `${m[1]}<span class="clickable-word" onclick="showDict('${m[2].replace(/'/g, "\\'")}', event)">${m[2]}</span>${m[3]}`;
+      }).join('');
+    }
+
+    function makeBlankHtml(idx) {
+      const chosenKey = state.userAnswers[idx];
+      let text = chosenKey ? (state.currentLevel.bank.find(b => b.key === chosenKey)?.label || chosenKey) : `(${idx + 1})`;
+      let cls = "blank-slot";
+      if (state.activeBlankIdx === idx) cls += " active-slot";
+      if (chosenKey && !state.submitted) cls += " filled";
+
+      if (state.submitted) {
+        const isRight = isBlankCorrect(idx);
+        cls += isRight ? " correct" : " wrong";
+        if (isRight && state.currentLevel.type === 'sentences') {
+          text = state.currentLevel.items[idx].answerForm;
+        }
+      }
+      return `<span class="${cls}" onclick="onBlankClick(${idx})">${text}</span>`;
+    }
+
+    function isBlankCorrect(idx) {
+      if (state.currentLevel.type === 'sentences') {
+        return state.userAnswers[idx] === state.currentLevel.items[idx].answerKey;
+      }
+      return state.userAnswers[idx] === state.currentLevel.answers[idx];
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('question-container');
+      container.innerHTML = '';
+
+      if (state.currentLevel.type === 'sentences') {
+        state.currentLevel.items.forEach((item, idx) => {
+          const parts = item.text.split('___');
+          const row = document.createElement('div');
+          row.className = "p-4 rounded-2xl bg-slate-50/80 border border-slate-100";
+          let html = `<div>${textToClickableHtml(parts[0])}${makeBlankHtml(idx)}${textToClickableHtml(parts[1] || '')}</div>`;
+          if (state.submitted) {
+            const ok = isBlankCorrect(idx);
+            html += `<div class="mt-2 text-xs sm:text-sm px-3 py-1.5 rounded-lg ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+              ${ok ? '✅ 回答正确！' : `❌ 正确答案：<strong>${item.answerForm}</strong>（原词：${item.answerKey}）`} · ${item.explain}
+            </div>`;
+          }
+          row.innerHTML = html;
+          container.appendChild(row);
+        });
+      } else {
+        // 篇章完形
+        state.currentLevel.paragraphs.forEach(para => {
+          const pEl = document.createElement('p');
+          pEl.className = "indent-8 leading-9";
+          let html = para.replace(/(\d+)\)\s*___/g, (match, num) => {
+            const idx = parseInt(num, 10) - 1;
+            let extra = '';
+            if (state.submitted && !isBlankCorrect(idx)) {
+              const ansKey = state.currentLevel.answers[idx];
+              const ansLabel = state.currentLevel.bank.find(b => b.key === ansKey)?.label || ansKey;
+              extra = `<span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded ml-1">✓ ${ansLabel}</span>`;
+            }
+            return `%%BLANK_${idx}%%${extra}`;
+          });
+          // 先对非占位符文本做可点击处理
+          const chunks = html.split(/(%%BLANK_\d+%%|<span class="text-xs.*?<\/span>)/g);
+          pEl.innerHTML = chunks.map(c => {
+            const bm = c.match(/^%%BLANK_(\d+)%%$/);
+            if (bm) return makeBlankHtml(parseInt(bm[1], 10));
+            if (c.startsWith('<span class="text-xs')) return c;
+            return textToClickableHtml(c);
+          }).join('');
+          container.appendChild(pEl);
+        });
+      }
+    }
+
+    function onBlankClick(idx) {
+      if (state.submitted || state.lookupOnly) return;
+      playTone('click');
+      if (state.selectedWordKey) {
+        state.userAnswers[idx] = state.selectedWordKey;
+        state.selectedWordKey = null;
+        state.activeBlankIdx = null;
+        playTone('fill');
+      } else if (state.userAnswers[idx]) {
+        // 点击已填空的槽位可清空
+        delete state.userAnswers[idx];
+        state.activeBlankIdx = idx;
+      } else {
+        state.activeBlankIdx = (state.activeBlankIdx === idx) ? null : idx;
+      }
+      renderWordBank();
+      renderQuestions();
+    }
+
+    // 提示功能
+    function useHint() {
+      if (state.submitted) return showToast('本关已提交，点击“重做本关”可再次体验');
+      if (state.score < 10) return showToast('积分不足 10 分，先答对几题赚取积分吧！');
+      const total = state.currentLevel.type === 'sentences' ? state.currentLevel.items.length : state.currentLevel.answers.length;
+      const targetIdx = Array.from({ length: total }, (_, i) => i).find(i => !isBlankCorrect(i));
+      if (targetIdx === undefined) return showToast('所有空格都已填对啦！快提交吧');
+
+      state.score -= 10;
+      const ansKey = state.currentLevel.type === 'sentences'
+        ? state.currentLevel.items[targetIdx].answerKey
+        : state.currentLevel.answers[targetIdx];
+      state.userAnswers[targetIdx] = ansKey;
+      state.selectedWordKey = null;
+      state.activeBlankIdx = null;
+      playTone('fill');
+      saveState();
+      updateHeaderStats();
+      renderWordBank();
+      renderQuestions();
+      showToast(`💡 已揭示第 ${targetIdx + 1} 空答案！`);
+    }
+
+    // 提交结算
+    function submitLevel() {
+      if (state.submitted) return;
+      const total = state.currentLevel.type === 'sentences' ? state.currentLevel.items.length : state.currentLevel.answers.length;
+      state.submitted = true;
+
+      let rightCount = 0;
+      for (let i = 0; i < total; i++) {
+        if (isBlankCorrect(i)) rightCount++;
+      }
+
+      const ratio = rightCount / total;
+      const earnedStars = ratio >= 0.9 ? 3 : ratio >= 0.6 ? 2 : ratio > 0 ? 1 : 0;
+      const prevStars = state.stars[state.currentLevel.id] || 0;
+      if (earnedStars > prevStars) state.stars[state.currentLevel.id] = earnedStars;
+
+      const gainedScore = rightCount * 10;
+      state.score += gainedScore;
+      state.combo = ratio >= 0.8 ? state.combo + 1 : 0;
+
+      if (ratio >= 0.6) playTone('win'); else playTone('wrong');
+      saveState();
+      updateHeaderStats();
+      renderQuestions();
+
+      document.getElementById('submit-btn').classList.add('hidden');
+      document.getElementById('next-level-btn').classList.remove('hidden');
+      const starText = '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars);
+      document.getElementById('level-feedback-banner').innerHTML = `
+        🎉 结算完成：答对 <strong>${rightCount} / ${total}</strong> 题，获得 <span class="text-amber-500 font-bold">${starText}</span>，积分 <strong>+${gainedScore}</strong>！
+      `;
+    }
+
+    // =========================================================================
+    // 6. 查词弹窗逻辑
+    // =========================================================================
+    function showDict(word, event) {
+      event.stopPropagation();
+      const info = lookupWord(word);
+      if (!info) return;
+
+      const pop = document.getElementById('dict-popover');
+      document.getElementById('dict-word').textContent = word;
+      document.getElementById('dict-phonetic').textContent = info.p || '';
+      document.getElementById('dict-pos').textContent = info.pos || '词汇';
+      document.getElementById('dict-meaning').textContent = info.m;
+
+      const note = document.getElementById('dict-lemma-note');
+      if (info.lemma) {
+        note.textContent = `原形匹配：${info.lemma}`;
+        note.classList.remove('hidden');
+      } else {
+        note.classList.add('hidden');
+      }
+
+      pop.classList.remove('hidden');
+      const rect = event.target.getBoundingClientRect();
+      const popW = pop.offsetWidth || 288;
+      const popH = pop.offsetHeight || 130;
+      let left = rect.left + (rect.width / 2) - (popW / 2);
+      left = Math.max(12, Math.min(left, window.innerWidth - popW - 12));
+      let top = rect.bottom + 8;
+      if (top + popH > window.innerHeight - 12) top = rect.top - popH - 8;
+      pop.style.left = `${left}px`;
+      pop.style.top = `${Math.max(12, top)}px`;
+    }
+
+    function closeDict() {
+      document.getElementById('dict-popover').classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('dict-popover');
+      if (!pop.contains(e.target) && !e.target.classList.contains('clickable-word')) {
+        closeDict();
+      }
+    });
+
+    // 初始化
+    renderLobby();
+  </script>
+</body>
+</html>
